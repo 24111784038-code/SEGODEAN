@@ -44,7 +44,10 @@ export default function LoginPage() {
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'Segodean-POS',
+        },
         body: JSON.stringify({ identifier, password: loginPassword }),
       })
       const data = (await res.json()) as { authenticated?: boolean; error?: string }
@@ -52,7 +55,7 @@ export default function LoginPage() {
         setError(data.error ?? 'Gagal masuk. Periksa kembali username dan password.')
         return
       }
-      router.push('/')
+      router.push('/?page=cashier')
       router.refresh()
     } catch {
       setError('Terjadi kesalahan jaringan. Silakan coba lagi.')
@@ -70,7 +73,10 @@ export default function LoginPage() {
     try {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'Segodean-POS',
+        },
         body: JSON.stringify({
           name: regName,
           username: regUsername,
@@ -103,7 +109,10 @@ export default function LoginPage() {
     try {
       const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'Segodean-POS',
+        },
         body: JSON.stringify({ email: forgotEmail }),
       })
       const data = (await res.json()) as {
@@ -141,7 +150,10 @@ export default function LoginPage() {
     try {
       const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'Segodean-POS',
+        },
         body: JSON.stringify({ token: resetToken, password: newPassword }),
       })
       const data = (await res.json()) as { ok?: boolean; message?: string; error?: string }
@@ -166,7 +178,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md rounded-2xl border border-[#d9dfd4] bg-white p-8 shadow-sm">
         <div className="mb-6 text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4a6b53]">
-            Segodean Springs DSS
+            Sgodean Springs DSS
           </p>
           <h1 className="mt-2 text-2xl font-bold text-[#223026]">Portal Pengelola</h1>
           <p className="mt-1 text-sm text-[#5c6b60]">
@@ -278,7 +290,7 @@ export default function LoginPage() {
                 required
                 value={regUsername}
                 onChange={(e) => setRegUsername(e.target.value)}
-                placeholder="contoh: kasir_segodean"
+                placeholder="contoh: kasir_sgodean"
                 className="w-full rounded-xl border border-[#cfd7cc] bg-[#fcfcfa] px-4 py-2.5 text-sm outline-none focus:border-[#4a6b53]"
               />
             </div>
@@ -387,7 +399,7 @@ export default function LoginPage() {
 
         <div className="mt-6 border-t border-[#eef1eb] pt-4 text-center">
           <Link href="/" className="text-xs font-medium text-[#4a6b53] hover:underline">
-            &larr; Kembali ke Beranda Segodean
+            &larr; Kembali ke Beranda Sgodean
           </Link>
         </div>
       </div>

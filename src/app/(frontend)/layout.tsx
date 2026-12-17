@@ -5,11 +5,11 @@ import { BodyCustomCode, renderHeadCustomCode } from '@/lib/make-custom-code'
 import { makeSiteSettings, sanitizeHtmlAttribute } from '@/lib/make-site-settings'
 import './styles.css'
 
-const defaultTitle = 'Segodean Springs DSS'
+const defaultTitle = 'Sgodean Springs DSS'
 const title = makeSiteSettings.title ?? defaultTitle
 const description =
   makeSiteSettings.description ??
-  'Informasi wisata Sumber Air Segodean dan dashboard pengelolaan kunjungan.'
+  'Informasi wisata Sumber Air Sgodean dan dashboard pengelolaan kunjungan.'
 const favicon = makeSiteSettings.icons?.icon ?? '/favicon.svg'
 const socialImage = makeSiteSettings.openGraph?.image
 const googleAnalyticsId = sanitizeHtmlAttribute(makeSiteSettings.analytics?.googleAnalyticsId)

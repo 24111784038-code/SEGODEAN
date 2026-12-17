@@ -294,7 +294,11 @@ function App() {
         })
         if (!response.ok) return
         const result = (await response.json()) as { authenticated?: boolean }
-        setIsAdmin(result.authenticated === true)
+        const authenticated = result.authenticated === true
+        setIsAdmin(authenticated)
+        if (authenticated && new URLSearchParams(window.location.search).get('page') === 'cashier') {
+          setPage('cashier')
+        }
       } catch {
         // Biarkan tetap sebagai pengunjung jika pemeriksaan sesi gagal
       }
@@ -320,6 +324,10 @@ function App() {
     : '--.--.--'
 
   const go = (target: Page) => {
+    if (target === 'cashier' && !isAdmin) {
+      window.location.href = '/login'
+      return
+    }
     setPage(target)
     setMobileOpen(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -379,6 +387,7 @@ function App() {
       // Tetap akhiri status lokal jika server tidak terjangkau
     } finally {
       setIsAdmin(false)
+      setPage('home')
       notify('Sesi Pengelola diakhiri.')
     }
   }
@@ -439,7 +448,7 @@ function App() {
         )}
         {page === 'facilities' && <FacilitiesPage go={go} />}
         {page === 'pricing' && <PricingPage go={go} notify={notify} />}
-        {page === 'cashier' && (
+        {page === 'cashier' && isAdmin && (
           <CashierPage
             go={go}
             isAdmin={isAdmin}
@@ -464,7 +473,7 @@ function App() {
           <div className="mx-auto flex max-w-[1320px] flex-col justify-between gap-5 sm:flex-row sm:items-center">
             <div className="flex items-center gap-2.5">
               <Icon name="leaf" size={17} className="text-[#b7c4a8]" />
-              <span>© 2026 Segodean Springs • Panekan, Magetan</span>
+              <span>© 2026 Sgodean Springs • Panekan, Magetan</span>
             </div>
             <div className="flex gap-5">
               <button onClick={() => go('home')} className="hover:text-white">
@@ -494,7 +503,7 @@ function App() {
       {page !== 'cashier' && chatOpen && (
         <div className="card-3d fixed bottom-24 right-5 z-40 w-[calc(100vw-40px)] max-w-[350px] overflow-hidden rounded-2xl">
           <div className="bg-[#526b56] p-4 text-white">
-            <p className="font-display text-sm font-bold">Admin Loket Segodean</p>
+            <p className="font-display text-sm font-bold">Admin Loket Sgodean</p>
             <p className="mt-1 text-[10px] text-[#b7c4a8]">● Online • Siap membantu</p>
           </div>
           <div className="p-4">
@@ -593,7 +602,7 @@ function GlobalNavigation({
 }) {
   const publicLinks: [Page, string][] = [
     ['home', 'Beranda'],
-    ['portal', 'Pesona Segodean'],
+    ['portal', 'Pesona Sgodean'],
     ['capacity', 'Informasi Kolam'],
     ['pricing', 'Harga Tiket'],
     ['gallery', 'Ulasan Pengunjung'],
@@ -609,7 +618,7 @@ function GlobalNavigation({
               <Icon name="chart" size={16} />
             </span>
             <span className="hidden text-left sm:block">
-              <span className="block font-display text-[11px] font-bold">SEGODEAN DSS</span>
+              <span className="block font-display text-[11px] font-bold">SGODEAN DSS</span>
               <span className="mt-0.5 flex items-center gap-1 text-[8px] text-[#b7c4a8]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#b7c4a8]" /> Sistem Terhubung
               </span>
@@ -668,7 +677,7 @@ function GlobalNavigation({
             </span>
             <span>
               <span className="block font-display text-sm font-extrabold leading-none">
-                SEGODEAN
+                SGODEAN
               </span>
               <span className="mt-1.5 block text-[8px] font-medium text-[#526b56]">
                 Wisata Sumber Air • Magetan
@@ -778,7 +787,7 @@ function HomePage({
       <section className="relative min-h-[calc(100svh-116px)] overflow-hidden bg-[#526b56]">
         <Image
           src="/assets/segodean-real/main-pool.jpg"
-          alt="Mata air Segodean di tengah rimbun hutan Lawu"
+          alt="Mata air Sgodean di tengah rimbun hutan Lawu"
           fill
           priority
           unoptimized
@@ -809,7 +818,7 @@ function HomePage({
                 <span className="text-[#b7c4a8]">Teduh suasananya.</span>
               </h1>
               <p className="mt-7 max-w-xl text-sm leading-7 text-white/68 sm:text-base">
-                Segodean Springs menghadirkan kesegaran mata air Lawu, ruang hijau yang tenang, dan
+                Sgodean Springs menghadirkan kesegaran mata air Lawu, ruang hijau yang tenang, dan
                 pengalaman sederhana untuk dinikmati bersama keluarga.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">
@@ -817,7 +826,7 @@ function HomePage({
                   onClick={() => go('portal')}
                   className="group flex items-center gap-4 rounded-full bg-[#b7c4a8] py-2 pl-6 pr-2 text-xs font-bold text-[#526b56]"
                 >
-                  Jelajahi Segodean
+                  Jelajahi Sgodean
                   <span className="grid h-9 w-9 place-items-center rounded-full bg-[#526b56] text-white transition group-hover:translate-x-1">
                     <Icon name="arrow" size={15} />
                   </span>
@@ -863,7 +872,7 @@ function HomePage({
       <section className="bg-[#b7c4a8] px-5 py-24 sm:px-8 lg:px-14 lg:py-36">
         <div className="mx-auto max-w-[1400px]">
           <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#3d594c]">
-            Pengalaman Segodean
+            Pengalaman Sgodean
           </p>
           <h2 className="mt-6 max-w-5xl font-display text-[30px] font-semibold leading-[1.06] tracking-[-0.04em] text-[#526b56] min-[390px]:text-4xl sm:text-6xl lg:text-[82px]">
             Satu mata air. Banyak cara untuk menikmati alam.
@@ -959,7 +968,7 @@ function HomePage({
                   Peta wisata
                 </span>
                 <h3 className="mt-4 max-w-md font-display text-3xl font-semibold">
-                  Temukan Segodean dari mana pun kamu berangkat.
+                  Temukan Sgodean dari mana pun kamu berangkat.
                 </h3>
                 <span className="mt-7 inline-flex items-center gap-2 text-xs font-bold">
                   Buka peta interaktif <Icon name="arrow" size={15} />
@@ -1028,7 +1037,7 @@ function HomePage({
               </h2>
             </div>
             <p className="max-w-sm text-sm leading-7 text-[#303a32]">
-              Foto dan ulasan pilihan dari wisatawan yang menikmati kesejukan Segodean.
+              Foto dan ulasan pilihan dari wisatawan yang menikmati kesejukan Sgodean.
             </p>
           </div>
           <div className="mt-16 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-8 lg:grid-cols-5">
@@ -1081,7 +1090,7 @@ function HomePage({
           </div>
           <div className="mt-14 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
             <p className="max-w-xl text-lg text-white/60">
-              Segodean buka setiap hari, pukul 07.00–17.00 WIB.
+              Sgodean buka setiap hari, pukul 07.00–17.00 WIB.
             </p>
             <button
               onClick={() => go('capacity')}
@@ -1136,7 +1145,7 @@ function GalleryCircle({ item }: { item: (typeof gallery)[number] }) {
         <div className="circle-frame-3d relative h-[116px] w-[116px] overflow-hidden rounded-full min-[390px]:h-[136px] min-[390px]:w-[136px] sm:h-[158px] sm:w-[158px]">
           <Image
             src={item.image}
-            alt={`Kenangan ${item.name} di Segodean Springs`}
+            alt={`Kenangan ${item.name} di Sgodean Springs`}
             fill
             unoptimized
             sizes="158px"
@@ -1178,7 +1187,7 @@ function GalleryCircle({ item }: { item: (typeof gallery)[number] }) {
             <div className="relative min-h-[220px] bg-[#526b56] sm:min-h-[340px] lg:min-h-[620px]">
               <Image
                 src={item.image}
-                alt={`Foto kenangan ${item.name} di Segodean Springs`}
+                alt={`Foto kenangan ${item.name} di Sgodean Springs`}
                 fill
                 unoptimized
                 sizes="(min-width: 1024px) 520px, 100vw"
@@ -1209,7 +1218,7 @@ function GalleryCircle({ item }: { item: (typeof gallery)[number] }) {
               </div>
               <div className="mt-10 rounded-2xl bg-[#e9e5d8] p-4">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[#526b56]">
-                  Kenangan Segodean
+                  Kenangan Sgodean
                 </p>
                 <p className="mt-2 text-xs leading-5 text-[#303a32]">
                   Album ini berisi {item.photos} foto perjalanan yang dibagikan oleh pengunjung.
@@ -1256,7 +1265,7 @@ function MapPage({
         <div className="mx-auto mb-9 max-w-2xl text-center">
           <h1 className="section-heading">Peta Wisata Kabupaten Magetan</h1>
           <p className="mt-3 text-sm text-[#303a32]">
-            Eksplorasi Segodean dan destinasi wisata di lereng Gunung Lawu.
+            Eksplorasi Sgodean dan destinasi wisata di lereng Gunung Lawu.
           </p>
         </div>
         <div className="card-3d overflow-hidden rounded-2xl bg-[#e5e3df] sm:relative sm:h-[540px]">
@@ -1264,7 +1273,7 @@ function MapPage({
             <iframe
               key={`${mapMode}-${googleMapZoom}`}
               src={googleMapUrl}
-              title="Google Maps Segodean Springs, Panekan"
+              title="Google Maps Sgodean Springs, Panekan"
               className="absolute inset-0 h-full w-full border-0"
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
@@ -1313,7 +1322,7 @@ function MapPage({
               <span>Fokus Lokasi Utama</span>
               <span className="text-[#303a32]">680 mdpl</span>
             </div>
-            <h2 className="mt-2 font-display text-lg font-bold">Kolam Renang Segodean</h2>
+            <h2 className="mt-2 font-display text-lg font-bold">Kolam Renang Sgodean</h2>
             <p className="mt-1 text-xs text-[#303a32]">
               7°37&apos;48.2&quot;S 111°16&apos;24.6&quot;E
             </p>
@@ -1336,7 +1345,7 @@ function MapPage({
               Langkah Berikutnya
             </p>
             <h2 className="mt-2 font-display text-xl font-bold">
-              Siap Mengakses Layanan Segodean?
+              Siap Mengakses Layanan Sgodean?
             </h2>
           </div>
           <button
@@ -1362,7 +1371,7 @@ function PortalPage({ go }: { go: (page: Page) => void }) {
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#b7c4a8]">
             Portal Layanan Terpadu
           </p>
-          <h1 className="mt-2 font-display text-3xl font-bold">Pilih Menu Utama Segodean</h1>
+          <h1 className="mt-2 font-display text-3xl font-bold">Pilih Menu Utama Sgodean</h1>
         </div>
         <p className="text-xs text-[#b7c4a8]">Pilih salah satu panel untuk membuka layanan</p>
       </div>
@@ -1435,7 +1444,7 @@ function GalleryPage({
             Cerita indah dari setiap perjalanan.
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[#526b56]">
-            Momen, cerita, dan pengalaman yang dibagikan oleh pengunjung Segodean Springs.
+            Momen, cerita, dan pengalaman yang dibagikan oleh pengunjung Sgodean Springs.
           </p>
         </div>
         <div className="mx-auto mt-7 flex max-w-4xl flex-col items-center justify-between gap-6 rounded-2xl border border-[#b7c4a8] bg-[#e9e5d8] p-6 shadow-[0_10px_30px_rgba(82,107,86,.08)] sm:flex-row">
@@ -1596,7 +1605,7 @@ function FacilitiesPage({ go }: { go: (page: Page) => void }) {
     ['Gerbang & Parkir', '34%', 'route'],
   ] as const
   return (
-    <SubPageShell go={go} badge="Peta Zonasi & Fasilitas GIS" title="Peta Fasilitas Segodean">
+    <SubPageShell go={go} badge="Peta Zonasi & Fasilitas GIS" title="Peta Fasilitas Sgodean">
       <div className="grid gap-5 sm:grid-cols-2">
         {zones.map(([name, density, icon]) => (
           <button key={name} className="card-3d group rounded-2xl p-6 text-left">
@@ -1659,7 +1668,7 @@ function PricingPage({
       <div className="relative mb-8 min-h-[260px] overflow-hidden rounded-2xl sm:min-h-[300px]">
         <Image
           src="/assets/segodean-real/pool-top.jpg"
-          alt="Pemandangan kolam Segodean Springs"
+          alt="Pemandangan kolam Sgodean Springs"
           fill
           unoptimized
           sizes="100vw"
@@ -1669,7 +1678,7 @@ function PricingPage({
         <div className="relative flex min-h-[260px] max-w-2xl flex-col justify-end p-6 text-white sm:min-h-[300px] sm:p-10">
           <span className="flex w-fit items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider backdrop-blur-md">
             <Icon name="ticket" size={13} />
-            Tiket Segodean Springs
+            Tiket Sgodean Springs
           </span>
           <h2 className="mt-5 font-display text-3xl font-bold leading-tight sm:text-4xl">
             Sehari yang segar, dengan harga yang bersahabat.
@@ -1720,7 +1729,7 @@ function PricingPage({
         <div className="relative min-h-[280px]">
           <Image
             src="/assets/segodean-real/signature-drinks.jpg"
-            alt="Kenangan menikmati minuman di Segodean Springs"
+            alt="Kenangan menikmati minuman di Sgodean Springs"
             fill
             unoptimized
             sizes="(min-width: 1024px) 42vw, 100vw"
@@ -1738,7 +1747,7 @@ function PricingPage({
           </p>
           <h2 className="mt-2 font-display text-2xl font-bold">Bagikan Pengalamanmu</h2>
           <p className="mt-2 text-xs leading-5 text-[#526b56]">
-            Ceritakan momen favoritmu agar pengunjung lain dapat mengenal Segodean lebih dekat.
+            Ceritakan momen favoritmu agar pengunjung lain dapat mengenal Sgodean lebih dekat.
           </p>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <input className="input-3d rounded-xl px-4 py-3 text-sm" placeholder="Nama Anda" />
@@ -2213,7 +2222,7 @@ function CashierPage({
     const csv = rows.map((row) => row.map((cell) => `"${cell}"`).join(',')).join('\n')
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    link.download = `segodean-transaksi-${getJakartaParts(new Date()).dateKey}.csv`
+    link.download = `sgodean-transaksi-${getJakartaParts(new Date()).dateKey}.csv`
     link.click()
     URL.revokeObjectURL(link.href)
     notify('Data transaksi berhasil diekspor.')
@@ -2245,7 +2254,7 @@ function CashierPage({
             <Icon name="leaf" size={19} />
           </span>
           <span>
-            <span className="block font-display text-sm font-bold">Segodean DSS</span>
+            <span className="block font-display text-sm font-bold">Sgodean DSS</span>
             <span className="mt-1 block text-[9px] text-[#b7c4a8]">● Sistem Terhubung</span>
           </span>
         </button>
@@ -2266,7 +2275,7 @@ function CashierPage({
           </span>
           <div>
             <p className="text-[11px] font-bold">POS KASIR</p>
-            <p className="text-[9px] text-white/35">Loket Segodean</p>
+            <p className="text-[9px] text-white/35">Loket Sgodean</p>
           </div>
         </div>
       </div>
@@ -3114,7 +3123,7 @@ function ServicePage({
   const faqs = [
     [
       'Apakah air kolam menggunakan kaporit?',
-      'Tidak. Kolam Segodean menggunakan aliran mata air pegunungan alami yang terus berganti.',
+      'Tidak. Kolam Sgodean menggunakan aliran mata air pegunungan alami yang terus berganti.',
     ],
     [
       'Apakah tersedia area untuk rombongan?',
@@ -3130,7 +3139,7 @@ function ServicePage({
     ],
   ]
   return (
-    <SubPageShell go={go} badge="Pusat Bantuan & Reservasi" title="Customer Service Segodean">
+    <SubPageShell go={go} badge="Pusat Bantuan & Reservasi" title="Customer Service Sgodean">
       <div className="grid gap-7 lg:grid-cols-2">
         <div>
           <h2 className="mb-4 font-display text-xl font-bold">Pertanyaan Umum</h2>
@@ -3223,7 +3232,7 @@ function SubPageShell({
         <div className="mb-8">
           <h1 className="section-heading">{title}</h1>
           <p className="mt-2 text-sm text-[#303a32]">
-            Data terintegrasi Segodean Springs • diperbarui secara real-time
+            Data terintegrasi Sgodean Springs • diperbarui secara real-time
           </p>
         </div>
         {children}

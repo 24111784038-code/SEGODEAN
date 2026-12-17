@@ -414,7 +414,7 @@ async function fetchSpreadsheetTabTitles(auth: JWT, baseUrl: string): Promise<{
   }
 }
 
-async function ensureTabsExist(
+export async function ensureTabsExist(
   auth: JWT,
   baseUrl: string,
   requiredTabs: string[],

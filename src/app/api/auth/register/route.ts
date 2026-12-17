@@ -1,6 +1,26 @@
-import { getPayloadClient } from '@/lib/payload'
+import { hashPasswordScrypt, validateCsrfRequest } from '@/lib/cashier-auth'
+import { classifyGoogleSheetsError, getGoogleSheetsClient } from '@/lib/google-sheets'
+import { createSheetUser } from '@/lib/google-sheets-users'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
+
+const REGISTER_LIMIT = 10
+const REGISTER_WINDOW_MS = 15 * 60 * 1000
 
 export async function POST(request: Request) {
+  const csrf = validateCsrfRequest(request)
+  if (!csrf.ok) {
+    return Response.json({ error: csrf.error }, { status: 403 })
+  }
+
+  const ip = getClientIp(request)
+  const limit = checkRateLimit(`auth-register:${ip}`, REGISTER_LIMIT, REGISTER_WINDOW_MS)
+  if (!limit.allowed) {
+    return Response.json(
+      { error: `Terlalu banyak percobaan pendaftaran. Coba lagi dalam ${limit.retryAfterSeconds} detik.` },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } },
+    )
+  }
+
   let body: unknown
   try {
     body = await request.json()
@@ -20,9 +40,9 @@ export async function POST(request: Request) {
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : ''
   const password = typeof data.password === 'string' ? data.password : ''
 
-  if (!name || !username || !email || password.length < 6) {
+  if (!name || !username || !email || password.length < 6 || password.length > 128) {
     return Response.json(
-      { error: 'Nama, username, email, dan password (minimal 6 karakter) wajib diisi.' },
+      { error: 'Nama, username, email, dan password (6-128 karakter) wajib diisi.' },
       { status: 400 },
     )
   }
@@ -34,60 +54,37 @@ export async function POST(request: Request) {
     )
   }
 
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return Response.json({ error: 'Format email tidak valid.' }, { status: 400 })
+  }
+
+  const client = getGoogleSheetsClient()
+  if (!client.ok) {
+    return Response.json({ error: client.error }, { status: client.status })
+  }
+
   try {
-    const payload = await getPayloadClient()
-
-    const existing = await payload.find({
-      collection: 'users',
-      where: {
-        or: [{ username: { equals: username } }, { email: { equals: email } }],
-      },
-      limit: 1,
-      overrideAccess: true,
+    const passwordHash = hashPasswordScrypt(password)
+    const created = await createSheetUser(client.auth, client.spreadsheetId, {
+      name,
+      username,
+      email,
+      passwordHash,
     })
 
-    if (existing.docs.length > 0) {
-      return Response.json(
-        { error: 'Username atau email sudah terdaftar.' },
-        { status: 409 },
-      )
+    if (!created.ok) {
+      return Response.json({ error: created.error }, { status: 409 })
     }
-
-    const created = await payload.create({
-      collection: 'users',
-      data: {
-        name,
-        username,
-        email,
-        password,
-        role: 'pengelola',
-      },
-      overrideAccess: true,
-    })
 
     return Response.json(
       {
         ok: true,
-        user: {
-          id: created.id,
-          name: created.name,
-          username: created.username,
-          email: created.email,
-        },
+        user: created.user,
       },
-      { status: 201 },
+      { status: 201, headers: { 'Cache-Control': 'no-store' } },
     )
   } catch (error) {
-    console.error('[auth/register] Error:', error)
-    const detail = error instanceof Error ? error.message : String(error)
-    return Response.json(
-      {
-        error:
-          process.env.NODE_ENV !== 'production'
-            ? `Gagal mendaftarkan akun: ${detail}`
-            : 'Gagal mendaftarkan akun. Silakan coba lagi.',
-      },
-      { status: 500 },
-    )
+    const classified = classifyGoogleSheetsError(error)
+    return Response.json({ error: classified.error }, { status: classified.status })
   }
 }

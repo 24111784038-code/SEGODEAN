@@ -12,6 +12,8 @@ const MAX_SESSION_TTL_SECONDS = 86400
 export type CashierSessionPayload = {
   sub: 'cashier-admin'
   role: 'pengelola'
+  username?: string
+  name?: string
   iat: number
   exp: number
   jti: string
@@ -63,6 +65,25 @@ function parseScryptHash(stored: string): { salt: Buffer; key: Buffer } | null {
   return { salt, key }
 }
 
+export function hashPasswordScrypt(password: string): string {
+  const salt = randomBytes(16)
+  const key = scryptSync(password, salt, 64)
+  return `scrypt$${salt.toString('hex')}$${key.toString('hex')}`
+}
+
+export function verifyPasswordScrypt(candidate: string, storedHash: string): boolean {
+  const parsed = parseScryptHash(storedHash)
+  if (!parsed) return false
+  if (typeof candidate !== 'string' || candidate.length === 0 || candidate.length > 128) {
+    return false
+  }
+  const derived = scryptSync(candidate, parsed.salt, parsed.key.length)
+  if (derived.length !== parsed.key.length) {
+    return false
+  }
+  return timingSafeEqual(derived, parsed.key)
+}
+
 export function verifyCashierPassword(candidate: string): {
   ok: boolean
   misconfigured?: boolean
@@ -96,7 +117,7 @@ function signPayload(encodedPayload: string, secret: string): string {
   return createHmac('sha256', secret).update(encodedPayload).digest('base64url')
 }
 
-export function createSessionToken(): {
+export function createSessionToken(meta?: { username?: string; name?: string }): {
   token: string
   payload: CashierSessionPayload
   maxAgeSeconds: number
@@ -111,6 +132,8 @@ export function createSessionToken(): {
   const payload: CashierSessionPayload = {
     sub: 'cashier-admin',
     role: 'pengelola',
+    ...(meta?.username ? { username: meta.username } : {}),
+    ...(meta?.name ? { name: meta.name } : {}),
     iat: nowSeconds,
     exp: nowSeconds + maxAgeSeconds,
     jti: randomBytes(16).toString('hex'),

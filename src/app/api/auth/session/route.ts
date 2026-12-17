@@ -1,4 +1,3 @@
-import { getPayloadClient } from '@/lib/payload'
 import {
   buildClearSessionCookieHeader,
   buildSessionCookieHeader,
@@ -21,28 +20,6 @@ const LOGIN_MAX_ATTEMPTS = 5
 const LOGIN_WINDOW_MS = 15 * 60 * 1000 // 15 menit
 
 export async function GET(request: Request) {
-  try {
-    const payload = await getPayloadClient()
-    const { user } = await payload.auth({ headers: request.headers })
-    if (user && user.collection === 'users') {
-      return Response.json(
-        {
-          authenticated: true,
-          role: user.role ?? 'pengelola',
-          user: {
-            id: user.id,
-            name: user.name,
-            username: user.username,
-            email: user.email,
-          },
-        },
-        { headers: { 'Cache-Control': 'no-store' } },
-      )
-    }
-  } catch {
-    // Fallback to legacy cashier session cookie
-  }
-
   const session = getSessionFromRequest(request)
   if (!session) {
     return Response.json(
@@ -55,6 +32,8 @@ export async function GET(request: Request) {
     {
       authenticated: true,
       role: session.role,
+      username: session.username,
+      name: session.name,
       expiresAt: session.exp * 1000,
     },
     { headers: { 'Cache-Control': 'no-store' } },
