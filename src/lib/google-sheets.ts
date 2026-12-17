@@ -1,5 +1,9 @@
 import { JWT } from 'google-auth-library'
 
+if (typeof window !== 'undefined') {
+  throw new Error('src/lib/google-sheets.ts hanya boleh dijalankan di server.')
+}
+
 export const MAIN_SHEET_NAME = 'Semua Transaksi'
 
 export const SHEET_HEADERS = [
@@ -56,7 +60,6 @@ export type GoogleSheetsConfigResult =
       status: number
       reason: GoogleSheetsErrorReason
       error: string
-      missing?: string[]
     }
 
 const JAKARTA_TIMEZONE = 'Asia/Jakarta'
@@ -226,20 +229,20 @@ export function classifyGoogleSheetsError(error: unknown): {
   }
 
   if (/decoder|pem|private key|secret or public key/i.test(rawMessage)) {
+    console.error('[google-sheets] Private key format error')
     return {
       reason: 'PRIVATE_KEY_FORMAT',
       status: 503,
-      error:
-        'Format GOOGLE_PRIVATE_KEY tidak valid. Pastikan newline (\\n) dan header/footer PEM benar.',
+      error: 'Konfigurasi kunci autentikasi Google Sheets pada server tidak valid.',
     }
   }
 
   if (/invalid_grant|invalid jwt|signature/i.test(rawMessage)) {
+    console.error('[google-sheets] Service account credential rejection')
     return {
       reason: 'SERVICE_ACCOUNT_CREDENTIALS',
       status: 502,
-      error:
-        'Autentikasi Google Service Account gagal. Periksa GOOGLE_CLIENT_EMAIL dan GOOGLE_PRIVATE_KEY.',
+      error: 'Autentikasi layanan Google Sheets gagal. Hubungi administrator sistem.',
     }
   }
 
@@ -257,7 +260,7 @@ export function classifyGoogleSheetsError(error: unknown): {
       reason: 'SPREADSHEET_PERMISSION',
       status: 502,
       error:
-        'Akses ditolak oleh Google Sheets. Pastikan Service Account memiliki izin Editor pada spreadsheet tujuan.',
+        'Akses ditolak oleh Google Sheets. Pastikan akun layanan memiliki izin Editor pada spreadsheet tujuan.',
     }
   }
 
@@ -273,7 +276,7 @@ export function classifyGoogleSheetsError(error: unknown): {
     return {
       reason: 'SPREADSHEET_NOT_FOUND',
       status: 502,
-      error: 'Spreadsheet tidak ditemukan. Periksa GOOGLE_SHEETS_SPREADSHEET_ID.',
+      error: 'Spreadsheet tujuan tidak ditemukan oleh server.',
     }
   }
 
@@ -310,11 +313,12 @@ export function getGoogleSheetsClient(): GoogleSheetsConfigResult {
         .replace(/^\uFEFF/, '')
         .trim()
       if (!decodedCredentials.startsWith('{')) {
+        console.error('[google-sheets] Invalid base64 service account payload')
         return {
           ok: false,
           status: 503,
           reason: 'SERVICE_ACCOUNT_CREDENTIALS',
-          error: 'Konfigurasi JSON Service Account Base64 tidak valid.',
+          error: 'Konfigurasi integrasi Google Sheets di server tidak valid.',
         }
       }
       const credentials = JSON.parse(decodedCredentials) as {
@@ -328,11 +332,12 @@ export function getGoogleSheetsClient(): GoogleSheetsConfigResult {
         privateKey ??
         (credentials.private_key ? normalizePrivateKey(credentials.private_key) : undefined)
     } catch {
+      console.error('[google-sheets] Failed to parse service account credentials')
       return {
         ok: false,
         status: 503,
         reason: 'SERVICE_ACCOUNT_CREDENTIALS',
-        error: 'JSON Service Account Base64 tidak dapat diparsing.',
+        error: 'Konfigurasi integrasi Google Sheets di server tidak valid.',
       }
     }
   }
@@ -347,12 +352,12 @@ export function getGoogleSheetsClient(): GoogleSheetsConfigResult {
   ].filter((name): name is string => Boolean(name))
 
   if (missing.length > 0 || !email || !privateKey || !spreadsheetId) {
+    console.error('[google-sheets] Missing server env vars:', missing.join(', '))
     return {
       ok: false,
       status: 503,
       reason: 'CONFIG_MISSING',
-      error: 'Konfigurasi environment variable Google Sheets belum lengkap.',
-      missing,
+      error: 'Konfigurasi integrasi Google Sheets di server belum lengkap.',
     }
   }
 
@@ -361,12 +366,12 @@ export function getGoogleSheetsClient(): GoogleSheetsConfigResult {
     !privateKey.includes('-----BEGIN PRIVATE KEY-----') ||
     !privateKey.includes('-----END PRIVATE KEY-----')
   ) {
+    console.error('[google-sheets] Placeholder or malformed PEM private key')
     return {
       ok: false,
       status: 503,
       reason: 'PRIVATE_KEY_FORMAT',
-      error:
-        'GOOGLE_PRIVATE_KEY belum diisi dengan private key Service Account PEM yang valid.',
+      error: 'Konfigurasi kunci autentikasi Google Sheets di server belum valid.',
     }
   }
 

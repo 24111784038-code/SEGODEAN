@@ -1,3 +1,4 @@
+import { getSessionFromRequest, validateCsrfRequest } from '@/lib/cashier-auth'
 import {
   checkGoogleSheetsHealth,
   classifyGoogleSheetsError,
@@ -5,17 +6,55 @@ import {
   isValidTransaction,
   syncTransactionsToSpreadsheet,
 } from '@/lib/google-sheets'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 
-function sameOrigin(request: Request) {
-  const fetchSite = request.headers.get('sec-fetch-site')
-  return fetchSite === null || fetchSite === 'same-origin'
-}
+const SHEETS_RATE_LIMIT = 30
+const SHEETS_WINDOW_MS = 60 * 1000 // 1 menit
 
-function authorizeRequest(request: Request) {
-  if (!sameOrigin(request) || request.headers.get('x-segodean-pin') !== '1234') {
+function authorizeRequest(request: Request, options: { requireCsrf: boolean; bucket: string }) {
+  if (options.requireCsrf) {
+    const csrf = validateCsrfRequest(request)
+    if (!csrf.ok) {
+      return {
+        ok: false as const,
+        response: Response.json(
+          { error: csrf.error },
+          { status: 403, headers: { 'Cache-Control': 'no-store' } },
+        ),
+      }
+    }
+  }
+
+  const session = getSessionFromRequest(request)
+  if (!session) {
     return {
       ok: false as const,
-      response: Response.json({ error: 'Akses ditolak.' }, { status: 403 }),
+      response: Response.json(
+        { error: 'Sesi pengelola tidak valid atau sudah berakhir. Silakan masuk kembali.' },
+        { status: 401, headers: { 'Cache-Control': 'no-store' } },
+      ),
+    }
+  }
+
+  const ip = getClientIp(request)
+  const limit = checkRateLimit(
+    `${options.bucket}:${ip}:${session.sub}`,
+    SHEETS_RATE_LIMIT,
+    SHEETS_WINDOW_MS,
+  )
+  if (!limit.allowed) {
+    return {
+      ok: false as const,
+      response: Response.json(
+        { error: 'Terlalu banyak permintaan sinkronisasi. Silakan tunggu sebentar.' },
+        {
+          status: 429,
+          headers: {
+            'Retry-After': String(limit.retryAfterSeconds),
+            'Cache-Control': 'no-store',
+          },
+        },
+      ),
     }
   }
 
@@ -28,9 +67,8 @@ function authorizeRequest(request: Request) {
           connected: false,
           reason: client.reason,
           error: client.error,
-          missing: client.missing,
         },
-        { status: client.status },
+        { status: client.status, headers: { 'Cache-Control': 'no-store' } },
       ),
     }
   }
@@ -43,12 +81,12 @@ function authorizeRequest(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const access = authorizeRequest(request)
+  const access = authorizeRequest(request, { requireCsrf: false, bucket: 'sheets-read' })
   if (!access.ok) return access.response
 
   try {
     const health = await checkGoogleSheetsHealth(access.auth, access.spreadsheetId)
-    return Response.json(health)
+    return Response.json(health, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     const classified = classifyGoogleSheetsError(error)
     return Response.json(
@@ -57,13 +95,13 @@ export async function GET(request: Request) {
         reason: classified.reason,
         error: classified.error,
       },
-      { status: classified.status },
+      { status: classified.status, headers: { 'Cache-Control': 'no-store' } },
     )
   }
 }
 
 export async function POST(request: Request) {
-  const access = authorizeRequest(request)
+  const access = authorizeRequest(request, { requireCsrf: true, bucket: 'sheets-write' })
   if (!access.ok) return access.response
 
   let body: unknown
@@ -94,7 +132,7 @@ export async function POST(request: Request) {
       access.spreadsheetId,
       requestedTransactions,
     )
-    return Response.json(result)
+    return Response.json(result, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     const classified = classifyGoogleSheetsError(error)
     return Response.json(
@@ -102,7 +140,7 @@ export async function POST(request: Request) {
         reason: classified.reason,
         error: classified.error,
       },
-      { status: classified.status },
+      { status: classified.status, headers: { 'Cache-Control': 'no-store' } },
     )
   }
 }

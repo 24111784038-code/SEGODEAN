@@ -260,6 +260,7 @@ function App() {
   const [page, setPage] = useState<Page>('home')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [isLoggingIn, setIsLoggingIn] = useState(false)
   const [roleModal, setRoleModal] = useState(false)
   const [pin, setPin] = useState('')
   const [pinError, setPinError] = useState('')
@@ -283,6 +284,22 @@ function App() {
       window.clearInterval(clock)
       window.clearInterval(capacity)
     }
+  }, [])
+
+  useEffect(() => {
+    const restoreSession = async () => {
+      try {
+        const response = await fetch('/api/auth/session', {
+          credentials: 'same-origin',
+        })
+        if (!response.ok) return
+        const result = (await response.json()) as { authenticated?: boolean }
+        setIsAdmin(result.authenticated === true)
+      } catch {
+        // Biarkan tetap sebagai pengunjung jika pemeriksaan sesi gagal
+      }
+    }
+    void restoreSession()
   }, [])
 
   const date = now
@@ -313,15 +330,56 @@ function App() {
     window.setTimeout(() => setToast(''), 3000)
   }
 
-  const login = () => {
-    if (pin === '1234') {
-      setIsAdmin(true)
-      setRoleModal(false)
-      setPin('')
-      setPinError('')
-      notify('Mode Pengelola aktif.')
-    } else {
-      setPinError('PIN tidak sesuai. Gunakan PIN pengelola yang valid.')
+  const login = async () => {
+    if (isLoggingIn) return
+    if (!pin.trim()) {
+      setPinError('Masukkan PIN atau password pengelola.')
+      return
+    }
+
+    setIsLoggingIn(true)
+    setPinError('')
+    try {
+      const response = await fetch('/api/auth/session', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'Segodean-POS',
+        },
+        body: JSON.stringify({ password: pin }),
+      })
+      const result = (await response.json()) as { authenticated?: boolean; error?: string }
+      if (response.ok && result.authenticated === true) {
+        setIsAdmin(true)
+        setRoleModal(false)
+        setPin('')
+        setPinError('')
+        notify('Mode Pengelola aktif.')
+      } else {
+        setPinError(result.error ?? 'PIN/Password tidak sesuai.')
+      }
+    } catch {
+      setPinError('Tidak dapat terhubung ke server autentikasi.')
+    } finally {
+      setIsLoggingIn(false)
+    }
+  }
+
+  const logout = async () => {
+    try {
+      await fetch('/api/auth/session', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: {
+          'X-Requested-With': 'Segodean-POS',
+        },
+      })
+    } catch {
+      // Tetap akhiri status lokal jika server tidak terjangkau
+    } finally {
+      setIsAdmin(false)
+      notify('Sesi Pengelola diakhiri.')
     }
   }
 
@@ -342,7 +400,7 @@ function App() {
           mobileOpen={mobileOpen}
           setMobileOpen={setMobileOpen}
           go={go}
-          toggleRole={() => (isAdmin ? setIsAdmin(false) : setRoleModal(true))}
+          toggleRole={() => (isAdmin ? void logout() : setRoleModal(true))}
         />
       )}
 
@@ -382,6 +440,11 @@ function App() {
             visitors={visitors}
             setVisitors={setVisitors}
             requestAdmin={() => setRoleModal(true)}
+            onLogout={() => void logout()}
+            onSessionExpired={() => {
+              setIsAdmin(false)
+              setRoleModal(true)
+            }}
             notify={notify}
           />
         )}
@@ -459,30 +522,32 @@ function App() {
             </div>
             <h2 className="mt-6 font-display text-2xl font-bold">Masuk sebagai Pengelola</h2>
             <p className="mt-2 text-sm leading-6 text-[#303a32]">
-              Masukkan PIN untuk mengaktifkan kontrol operasional DSS.
+              Masukkan PIN atau password pengelola untuk mengaktifkan kontrol operasional DSS.
             </p>
             <label className="mt-6 block text-[11px] font-bold uppercase tracking-wider text-[#303a32]">
-              PIN Pengelola
+              PIN / Password Pengelola
             </label>
             <input
               value={pin}
               onChange={(event) => setPin(event.target.value)}
-              onKeyDown={(event) => event.key === 'Enter' && login()}
+              onKeyDown={(event) => event.key === 'Enter' && void login()}
               type="password"
-              maxLength={4}
-              className="input-3d mt-2 w-full rounded-xl px-4 py-3.5 font-display text-lg tracking-[0.4em]"
-              placeholder="••••"
+              maxLength={128}
+              autoComplete="current-password"
+              className="input-3d mt-2 w-full rounded-xl px-4 py-3.5 font-display text-lg tracking-[0.25em]"
+              placeholder="••••••••"
               autoFocus
             />
             {pinError && <p className="mt-2 text-xs font-semibold text-red-700">{pinError}</p>}
             <button
-              onClick={login}
-              className="btn-3d-emerald mt-5 w-full rounded-xl px-5 py-3.5 text-sm font-bold text-white"
+              onClick={() => void login()}
+              disabled={isLoggingIn}
+              className="btn-3d-emerald mt-5 w-full rounded-xl px-5 py-3.5 text-sm font-bold text-white disabled:opacity-50"
             >
-              Aktifkan Mode Pengelola
+              {isLoggingIn ? 'Memverifikasi...' : 'Aktifkan Mode Pengelola'}
             </button>
             <p className="mt-4 text-center text-[10px] text-[#526b56]">
-              Gunakan PIN demonstrasi yang tercantum pada spesifikasi sistem.
+              Autentikasi diverifikasi melalui sesi server terenkripsi.
             </p>
           </div>
         </div>
@@ -1743,6 +1808,8 @@ function CashierPage({
   visitors,
   setVisitors,
   requestAdmin,
+  onLogout,
+  onSessionExpired,
   notify,
 }: {
   go: (page: Page) => void
@@ -1750,6 +1817,8 @@ function CashierPage({
   visitors: number
   setVisitors: React.Dispatch<React.SetStateAction<number>>
   requestAdmin: () => void
+  onLogout: () => void
+  onSessionExpired: () => void
   notify: (message: string) => void
 }) {
   const tickets = [
@@ -1811,15 +1880,31 @@ function CashierPage({
   }, [transactions])
 
   const checkConnection = async (showFeedback = false) => {
+    if (!isAdmin) {
+      setApiConnected(null)
+      setConnectionError('Masuk sebagai Pengelola untuk menghubungkan Google Sheets.')
+      if (showFeedback) {
+        requestAdmin()
+      }
+      return
+    }
+
     try {
       const response = await fetch('/api/google-sheets', {
-        headers: { 'x-segodean-pin': '1234' },
+        credentials: 'same-origin',
       })
       const result = (await response.json()) as {
         connected?: boolean
         mainTab?: string
         todayTab?: string
         error?: string
+      }
+      if (response.status === 401) {
+        setApiConnected(false)
+        setConnectionError(result.error ?? 'Sesi pengelola telah berakhir.')
+        onSessionExpired()
+        if (showFeedback) notify(result.error ?? 'Sesi pengelola telah berakhir.')
+        return
       }
       const connected = response.ok && result.connected === true
       setApiConnected(connected)
@@ -1838,8 +1923,13 @@ function CashierPage({
   }
 
   useEffect(() => {
-    void checkConnection(false)
-  }, [])
+    if (isAdmin) {
+      void checkConnection(false)
+    } else {
+      setApiConnected(null)
+      setConnectionError('Masuk sebagai Pengelola untuk memeriksa koneksi Google Sheets.')
+    }
+  }, [isAdmin])
 
   const isOnline = !manualOffline && apiConnected !== false
   const selectedTicket = tickets.find((ticket) => ticket.id === selectedTicketId)
@@ -1889,9 +1979,10 @@ function CashierPage({
   const syncTransactions = async (items: CashierTransaction[]) => {
     const response = await fetch('/api/google-sheets', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: {
         'Content-Type': 'application/json',
-        'x-segodean-pin': '1234',
+        'X-Requested-With': 'Segodean-POS',
       },
       body: JSON.stringify({ transactions: items }),
     })
@@ -1899,6 +1990,10 @@ function CashierPage({
       syncedIds?: string[]
       error?: string
       dailyTabs?: string[]
+    }
+    if (response.status === 401) {
+      onSessionExpired()
+      throw new Error(result.error ?? 'Sesi pengelola berakhir. Silakan masuk kembali.')
     }
     if (!response.ok || !result.syncedIds) {
       throw new Error(result.error ?? 'Sinkronisasi Google Sheets gagal.')
@@ -2034,6 +2129,10 @@ function CashierPage({
   }
 
   const runSyncBatch = async (items: CashierTransaction[]) => {
+    if (!isAdmin) {
+      requestAdmin()
+      return
+    }
     if (manualOffline) {
       notify('Matikan Mode Offline terlebih dahulu untuk menyinkronkan antrean.')
       return
@@ -2276,28 +2375,40 @@ function CashierPage({
               <div className="flex items-center gap-2">
                 <span
                   className={`hidden items-center gap-1.5 rounded-full px-3 py-2 text-[9px] font-bold sm:flex ${
-                    manualOffline
-                      ? 'bg-amber-50 text-amber-800'
-                      : apiConnected === false
-                        ? 'bg-red-50 text-red-700'
-                        : 'bg-[#e9e5d8] text-[#526b56]'
+                    !isAdmin
+                      ? 'bg-[#e9e5d8] text-[#526b56]'
+                      : manualOffline
+                        ? 'bg-amber-50 text-amber-800'
+                        : apiConnected === false
+                          ? 'bg-red-50 text-red-700'
+                          : 'bg-[#e9e5d8] text-[#526b56]'
                   }`}
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
-                      manualOffline
-                        ? 'bg-amber-500'
-                        : apiConnected === false
-                          ? 'bg-red-500'
-                          : 'bg-[#879b83]'
+                      !isAdmin
+                        ? 'bg-[#879b83]'
+                        : manualOffline
+                          ? 'bg-amber-500'
+                          : apiConnected === false
+                            ? 'bg-red-500'
+                            : 'bg-[#879b83]'
                     }`}
                   />
-                  {manualOffline
-                    ? 'Menunggu sinkronisasi'
-                    : apiConnected === false
-                      ? 'Sinkronisasi gagal'
-                      : 'Berhasil disinkronkan'}
+                  {!isAdmin
+                    ? 'Mode Pengunjung'
+                    : manualOffline
+                      ? 'Menunggu sinkronisasi'
+                      : apiConnected === false
+                        ? 'Sinkronisasi gagal'
+                        : 'Berhasil disinkronkan'}
                 </span>
+                <button
+                  onClick={() => (isAdmin ? onLogout() : requestAdmin())}
+                  className="btn-3d-light shrink-0 rounded-lg px-3 py-2 text-[9px] font-bold"
+                >
+                  {isAdmin ? 'Keluar' : 'Masuk'}
+                </button>
                 <button
                   onClick={() => go('home')}
                   className="btn-3d-light shrink-0 rounded-lg px-3 py-2 text-[9px] font-bold"
@@ -2442,12 +2553,20 @@ function CashierPage({
                       </button>
                     )}
                     {isAdmin && (
-                      <button
-                        onClick={() => setActiveTab('new')}
-                        className="mt-6 w-full rounded-xl border border-white/15 bg-white/8 px-4 py-3 text-xs font-bold"
-                      >
-                        Buka Loket Transaksi
-                      </button>
+                      <div className="mt-6 flex flex-col gap-2">
+                        <button
+                          onClick={() => setActiveTab('new')}
+                          className="w-full rounded-xl border border-white/15 bg-white/8 px-4 py-3 text-xs font-bold"
+                        >
+                          Buka Loket Transaksi
+                        </button>
+                        <button
+                          onClick={onLogout}
+                          className="w-full rounded-xl border border-white/15 px-4 py-2.5 text-xs font-bold text-white/75 hover:bg-white/10"
+                        >
+                          Keluar Sesi Pengelola
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -2787,19 +2906,23 @@ function CashierPage({
                       </button>
                     </div>
                     <h2 className="mt-5 font-display text-xl font-bold">
-                      {manualOffline
-                        ? 'Menunggu sinkronisasi (Offline)'
-                        : apiConnected === false
-                          ? 'Sinkronisasi Google Sheets Gagal'
-                          : 'Koneksi Google Sheets Aktif'}
+                      {!isAdmin
+                        ? 'Autentikasi Pengelola Diperlukan'
+                        : manualOffline
+                          ? 'Menunggu sinkronisasi (Offline)'
+                          : apiConnected === false
+                            ? 'Sinkronisasi Google Sheets Gagal'
+                            : 'Koneksi Google Sheets Aktif'}
                     </h2>
                     <p className="mt-3 text-xs leading-6 text-white/70">
-                      {manualOffline
-                        ? 'Mode antre offline aktif. Transaksi disimpan aman secara lokal tanpa hilang.'
-                        : apiConnected === false
-                          ? connectionError ||
-                            'Google Sheets API tidak dapat diakses saat ini. Periksa koneksi internet atau konfigurasi Service Account.'
-                          : `Terhubung ke tab utama "${sheetHealth.mainTab ?? 'Semua Transaksi'}" dan tab harian otomatis "${sheetHealth.todayTab ?? getJakartaParts(new Date()).dateKey}" (Asia/Jakarta).`}
+                      {!isAdmin
+                        ? 'Masuk sebagai Pengelola terlebih dahulu untuk mengaktifkan koneksi dan sinkronisasi Google Sheets.'
+                        : manualOffline
+                          ? 'Mode antre offline aktif. Transaksi disimpan aman secara lokal tanpa hilang.'
+                          : apiConnected === false
+                            ? connectionError ||
+                              'Google Sheets API tidak dapat diakses saat ini. Periksa koneksi internet atau konfigurasi layanan.'
+                            : `Terhubung ke tab utama "${sheetHealth.mainTab ?? 'Semua Transaksi'}" dan tab harian otomatis "${sheetHealth.todayTab ?? getJakartaParts(new Date()).dateKey}" (Asia/Jakarta).`}
                     </p>
                     <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
                       <button
