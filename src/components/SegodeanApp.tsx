@@ -439,7 +439,9 @@ function App() {
             isAdmin={isAdmin}
             visitors={visitors}
             setVisitors={setVisitors}
-            requestAdmin={() => setRoleModal(true)}
+            requestAdmin={() => {
+              window.location.href = '/login'
+            }}
             onLogout={() => void logout()}
             onSessionExpired={() => {
               setIsAdmin(false)
