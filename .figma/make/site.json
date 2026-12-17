@@ -1,0 +1,10 @@
+{
+  "description": "Create and customize digital content with an intuitive tool that helps users turn ideas into polished results.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
