@@ -400,7 +400,13 @@ function App() {
           mobileOpen={mobileOpen}
           setMobileOpen={setMobileOpen}
           go={go}
-          toggleRole={() => (isAdmin ? void logout() : setRoleModal(true))}
+          toggleRole={() => {
+            if (isAdmin) {
+              void logout()
+            } else {
+              window.location.href = '/login'
+            }
+          }}
         />
       )}
 
@@ -445,7 +451,7 @@ function App() {
             onLogout={() => void logout()}
             onSessionExpired={() => {
               setIsAdmin(false)
-              setRoleModal(true)
+              window.location.href = '/login'
             }}
             notify={notify}
           />
@@ -613,7 +619,7 @@ function GlobalNavigation({
           <nav className="hidden h-full items-center gap-1 lg:flex">
             {[
               ['home', 'leaf', 'Halaman Publik'],
-              ['cashier', 'ticket', 'Dashboard Kasir POS'],
+              ...(isAdmin ? [['cashier', 'ticket', 'Dashboard Kasir POS']] : []),
               ['capacity', 'chart', 'Laporan & Kapasitas'],
               ['service', 'shield', 'Layanan & Bantuan'],
             ].map(([target, icon, label]) => (
@@ -738,13 +744,15 @@ function GlobalNavigation({
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#526b56]" />
               Cek Ketersediaan • {150 - visitors} Sisa
             </button>
-            <button
-              onClick={() => go('cashier')}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#526b56] px-4 py-3 text-xs font-bold text-white sm:col-span-2"
-            >
-              <Icon name="ticket" size={15} />
-              Buka Dashboard Kasir POS
-            </button>
+            {isAdmin && (
+              <button
+                onClick={() => go('cashier')}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#526b56] px-4 py-3 text-xs font-bold text-white sm:col-span-2"
+              >
+                <Icon name="ticket" size={15} />
+                Buka Dashboard Kasir POS
+              </button>
+            )}
           </div>
         </div>
       )}
